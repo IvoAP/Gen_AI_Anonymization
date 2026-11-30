@@ -1,0 +1,25 @@
+[project]
+name = "gen-ai-anonymization"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Ivo Aguiar Pimenta", email = "ivo.pimenta@institutocais.org.br" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "kagglehub",
+    "pandas",
+]
+
+[project.optional-dependencies]
+training = ["numpy", "opacus>=1.4", "riskcal>=1.5,<2", "scikit-learn>=1.3", "torch>=2", "tqdm"]
+
+[project.scripts]
+gen-ai-anonymization = "gen_ai_anonymization:main"
+train-ciciot2023 = "gen_ai_anonymization.training.pipeline:main"
+train-dp-ciciot2023 = "gen_ai_anonymization.training.dp_pipeline:main"
+
+[build-system]
+requires = ["uv_build>=0.12.23,<0.13.0"]
+build-backend = "uv_build"
