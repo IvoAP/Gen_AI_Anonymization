@@ -29,10 +29,49 @@ def _inspect_splits(splits: dict[str, Path]) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Inspect CICIoT2023 or compare original features against DP-TAL.",
+        description="Inspect CICIoT2023 or run its training experiments.",
         allow_abbrev=False,
     )
-    parser.add_argument("--comparar", action="store_true", help="Run 5-fold CV and holdout evaluation")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--comparar", action="store_true", help="Compare original features and DP-TAL")
+    mode.add_argument("--todos", action="store_true", help="Run all methods with MIA")
+    if "--todos" in sys.argv[1:]:
+        from .training import anon_pipeline, dp_pipeline, pipeline
+
+        dp_pipeline.add_training_arguments(parser)
+        parser.add_argument(
+            "--metodos", nargs="+",
+            choices=("original", "dp_tal", *anon_pipeline.METHODS),
+            default=["original", "dp_tal", *anon_pipeline.METHODS],
+        )
+        parser.add_argument("--sem-mia", dest="mia", action="store_false", help="Skip MIA")
+        parser.set_defaults(cenarios=[2, 8, 34], mia=True)
+        args = parser.parse_args()
+        splits = download_splits()
+        results = Path("results") / "ciciot2023" / "experimentos"
+        for method in dict.fromkeys(args.metodos):
+            method_results = results / method
+            mia_results = method_results / "mia" if args.mia else None
+            print(f"\nExperimento: {method} | resultados: {method_results}", flush=True)
+            if method == "original":
+                pipeline.train(
+                    splits, method_results, args.cenarios, args.modelos,
+                    mia_results, args.mia_max_por_classe,
+                )
+            elif method == "dp_tal":
+                dp_pipeline.train(
+                    splits, method_results, args.cenarios, args.modelos,
+                    dp_pipeline.ModelConfig(), dp_pipeline.training_config_from_args(args),
+                    mia_results, args.mia_max_por_classe,
+                )
+            else:
+                anon_pipeline.train(
+                    splits, method_results, args.cenarios, args.modelos, [method],
+                    mia_results, args.mia_max_por_classe,
+                )
+        print(f"Experiment results: {results.resolve()}")
+        return
+
     if "--comparar" in sys.argv[1:]:
         from .training import dp_pipeline, pipeline
 

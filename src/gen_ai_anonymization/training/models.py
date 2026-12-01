@@ -1,4 +1,5 @@
 import numpy as np
+from scipy.special import softmax
 from sklearn.ensemble import AdaBoostClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.naive_bayes import GaussianNB
@@ -12,6 +13,14 @@ from torch import inference_mode
 
 SEED = 42
 MODELS = ("KNN", "MLP", "GNB", "RF", "LR", "DNN", "ADA")
+
+
+class StableGaussianNB(GaussianNB):
+    def predict_proba(self, X: np.ndarray) -> np.ndarray:
+        # Center the joint log scores before exponentiating; subtracting a
+        # rounded log normalizer can lose the entire correction for outliers.
+        scores = self.predict_joint_log_proba(np.asarray(X, dtype=np.float64))
+        return softmax(scores, axis=1)
 
 
 class DenseNetwork:
@@ -58,7 +67,7 @@ def build_model(name: str, classes: int):
         case "MLP":
             return MLPClassifier(hidden_layer_sizes=(64,), early_stopping=True, random_state=SEED)
         case "GNB":
-            return GaussianNB()
+            return StableGaussianNB()
         case "RF":
             return RandomForestClassifier(n_estimators=100, n_jobs=-1, random_state=SEED)
         case "LR":

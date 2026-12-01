@@ -6,41 +6,41 @@ The project downloads the CICIoT2023 dataset through KaggleHub. Install and run
 the training dependencies with `uv`, then run the commands below from the
 repository root.
 
-### Original features and DP-TAL
+### Run all experiments
 
 This command runs five-fold cross-validation and validation/test evaluation for
-the original features and DP-TAL, across all classifiers and the 2-, 8-, and
-34-class scenarios. `--mia` also runs membership inference attacks on the
-final trained models, including the frozen DP-TAL encoder.
+original features, DP-TAL, DP-Gauss and PPM-anon, across all classifiers and
+the 2-, 8-, and 34-class scenarios. It also runs membership inference attacks
+on the final trained models, including the frozen DP-TAL encoder.
 
 ```powershell
-uv run --extra training python main.py --comparar --cenarios 2 8 34 --mia
+uv run --extra training python main.py --todos
 ```
-
-### DP-Gauss and PPM-anon
-
-Run this command to evaluate both anonymization methods across all classifiers
-and scenarios, with membership inference enabled:
-
-```powershell
-uv run --extra training python -m gen_ai_anonymization.training.anon_pipeline --cenarios 2 8 34 --mia
-```
-
-Together, these commands run all four representations: original, DP-TAL,
-DP-Gauss, and PPM-anon. They are separate commands; run them one at a time.
 
 ### Options and results
 
-- Omit `--mia` to skip membership inference.
+- Add `--sem-mia` to skip membership inference.
 - Add `--modelos LR` to run only logistic regression instead of all classifiers.
 - Add `--mia-max-por-classe N` to change the maximum number of records sampled
   per class, membership group, and attack partition (default: `500`).
 - Specify a subset of scenarios, for example `--cenarios 2`.
+- Select methods with `--metodos original dp_tal dp_gauss ppm_anon`; for
+  example, `--metodos dp_gauss` runs only DP-Gauss.
 
-Classification results are written under `results\ciciot2023\comparacao`.
-Membership inference results are written to
-`results\ciciot2023\mia\resumo.csv`. Rerunning the same representation,
-scenario, target, and membership domain replaces that result row.
+Each method has its own directory under `results\ciciot2023\experimentos`:
+`original`, `dp_tal`, `dp_gauss` or `ppm_anon`. Each contains classification
+CSVs (`resumo.csv` and `por_classe.csv`) and, when enabled, the membership
+inference CSV (`mia\resumo.csv`). MIA runs immediately after each final model
+is trained, while the model is still in memory; trained models are not saved.
+For DP-TAL, membership of real and synthetic records is evaluated separately.
+
+Rerunning the same method, scenario, model and partition replaces its previous
+result rows, even if parameters have changed. Existing results outside the
+`experimentos` directory are not modified by this command.
+
+The existing `--comparar` command remains available for original features and
+DP-TAL, as does the separate `anon_pipeline` command for DP-Gauss and PPM-anon.
+They retain their previous output locations and require `--mia` to enable MIA.
 
 The full run may take a long time, especially for the 34-class scenario and
 all classifiers. Membership inference results are empirical attack outcomes;
