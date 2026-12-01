@@ -18,11 +18,11 @@ from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from ..data_loader.ciciot2023 import (
+    DatasetSplits,
     SCENARIOS,
     class_names_for,
     download_splits,
     encode_split_labels,
-    read_split,
 )
 from ..mia import add_mia_arguments, evaluate_classifier, real_samples
 from ..mia.attack import ProbabilityClassifier
@@ -175,16 +175,14 @@ def _check_class_coverage(labels: np.ndarray, classes: int, split_name: str) -> 
 
 
 def train(
-    splits: dict[str, Path],
+    splits: DatasetSplits,
     results: Path,
     scenarios: list[int],
     models: list[str],
     mia_results: Path | None = None,
     mia_max_per_class: int = 500,
 ) -> None:
-    train_split, feature_columns = read_split(splits["train"])
-    validation_split, _ = read_split(splits["validation"], feature_columns)
-    test_split, _ = read_split(splits["test"], feature_columns)
+    train_split, validation_split, test_split = splits.train, splits.validation, splits.test
     results.mkdir(parents=True, exist_ok=True)
 
     for scenario in scenarios:

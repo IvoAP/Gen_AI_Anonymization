@@ -6,14 +6,15 @@ import numpy as np
 import pandas as pd
 
 
-DATASET = "himadri07/ciciot2023"
+DATASET = "madhavmalhotra/unb-cic-iot-dataset"
 LABEL_COLUMN = "label"
 SCENARIOS = (2, 8, 34)
-SPLIT_FILES = {
-    "train": Path("CICIOT23/train/train.csv"),
-    "validation": Path("CICIOT23/validation/validation.csv"),
-    "test": Path("CICIOT23/test/test.csv"),
-}
+PART_FILES = tuple(
+    "wataiData/csv/CICIoT2023/"
+    f"part-{part:05d}-363d1ba3-8ab5-4f96-bc25-4d5862db7cb9-c000.csv"
+    for part in range(8)
+)
+SPLIT_SEED = 42
 WEB_ATTACKS = {
     "Backdoor_Malware",
     "BrowserHijacking",
@@ -31,13 +32,12 @@ class SplitData:
     label_names: tuple[str, ...]
 
 
-def download_splits() -> dict[str, Path]:
-    root = Path(kagglehub.dataset_download(DATASET))
-    splits = {name: root / relative_path for name, relative_path in SPLIT_FILES.items()}
-    missing = [str(path) for path in splits.values() if not path.is_file()]
-    if missing:
-        raise FileNotFoundError(f"CICIoT2023 split CSV files were not found: {missing}")
-    return splits
+@dataclass(frozen=True)
+class DatasetSplits:
+    train: SplitData
+    validation: SplitData
+    test: SplitData
+    feature_columns: tuple[str, ...]
 
 
 def read_split(path: Path, expected_features: tuple[str, ...] | None = None) -> tuple[SplitData, tuple[str, ...]]:
@@ -46,7 +46,7 @@ def read_split(path: Path, expected_features: tuple[str, ...] | None = None) -> 
         raise ValueError(f"Expected label column {LABEL_COLUMN!r} in {path}")
     feature_columns = tuple(column for column in columns if column != LABEL_COLUMN)
     if expected_features is not None and feature_columns != expected_features:
-        raise ValueError(f"Feature columns in {path} do not match the training split.")
+        raise ValueError(f"Feature columns in {path} do not match the first source file.")
 
     frame = pd.read_csv(
         path,
@@ -62,6 +62,47 @@ def read_split(path: Path, expected_features: tuple[str, ...] | None = None) -> 
     if len(features) == 0:
         raise ValueError(f"No records found in {path}")
     return SplitData(features, label_codes, label_names), feature_columns
+
+
+def download_splits() -> DatasetSplits:
+    parts = []
+    feature_columns = None
+    for filename in PART_FILES:
+        path = Path(kagglehub.dataset_download(DATASET, path=filename))
+        part, feature_columns = read_split(path, feature_columns)
+        parts.append(part)
+
+    if feature_columns is None:
+        raise ValueError("No CICIoT2023 source files were configured.")
+    label_names = tuple(sorted({name for part in parts for name in part.label_names}))
+    label_to_code = {name: code for code, name in enumerate(label_names)}
+    label_codes = np.concatenate([
+        np.array([label_to_code[name] for name in part.label_names], dtype=np.int16)[part.label_codes]
+        for part in parts
+    ])
+    features = np.concatenate([part.features for part in parts])
+    del parts, part
+
+    rng = np.random.default_rng(SPLIT_SEED)
+    indices: dict[str, list[np.ndarray]] = {"train": [], "validation": [], "test": []}
+    for code, name in enumerate(label_names):
+        shuffled = rng.permutation(np.flatnonzero(label_codes == code))
+        validation_count = max(1, round(len(shuffled) * 0.15))
+        test_count = max(1, round(len(shuffled) * 0.15))
+        if len(shuffled) - validation_count - test_count < 5:
+            raise ValueError(
+                f"Source class {name!r} has too few records to populate validation, "
+                "test and five training folds."
+            )
+        indices["validation"].append(shuffled[:validation_count])
+        indices["test"].append(shuffled[validation_count:validation_count + test_count])
+        indices["train"].append(shuffled[validation_count + test_count:])
+
+    splits = {}
+    for name, class_indices in indices.items():
+        selected = rng.permutation(np.concatenate(class_indices))
+        splits[name] = SplitData(features[selected], label_codes[selected], label_names)
+    return DatasetSplits(splits["train"], splits["validation"], splits["test"], feature_columns)
 
 
 def _scenario_label(label: str, scenario: int) -> str:

@@ -6,6 +6,16 @@ The project downloads the CICIoT2023 dataset through KaggleHub. Install and run
 the training dependencies with `uv`, then run the commands below from the
 repository root.
 
+The loader downloads only parts 0 through 5 of
+`madhavmalhotra/unb-cic-iot-dataset`. It combines their rows and uses a
+reproducible, source-label-stratified split (seed 42) of approximately 70%
+training, 15% validation and 15% test. The same split is used for the 2-, 8-
+and 34-class scenarios. Run `uv run python main.py` to inspect the partition
+sizes and class counts. The smallest classes have few samples, so their
+validation and test metrics should be interpreted with caution.
+Keep results from the previous dataset source separately: reruns replace only
+the rows matching the selected methods, scenarios, models and partitions.
+
 ### Run all experiments
 
 This command runs five-fold cross-validation and validation/test evaluation for

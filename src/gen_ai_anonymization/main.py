@@ -4,26 +4,21 @@ import sys
 
 import pandas as pd
 
-from .data_loader.ciciot2023 import LABEL_COLUMN, download_splits
+from .data_loader.ciciot2023 import DatasetSplits, LABEL_COLUMN, download_splits
 
 
-def _inspect_splits(splits: dict[str, Path]) -> None:
-    for name, csv in splits.items():
-        print(f"\n[{name}] CSV: {csv}")
-        counts: dict[str, int] = {}
-        rows = 0
-        with pd.read_csv(csv, chunksize=50_000, low_memory=False) as reader:
-            for chunk in reader:
-                if rows == 0:
-                    print(chunk.head(10).to_string(index=False, max_cols=12))
-                values = chunk[LABEL_COLUMN].value_counts()
-                for label, count in values.items():
-                    counts[str(label)] = counts.get(str(label), 0) + int(count)
-                rows += len(chunk)
+def _inspect_splits(splits: DatasetSplits) -> None:
+    for name in ("train", "validation", "test"):
+        split = getattr(splits, name)
+        print(f"\n[{name}]")
+        preview = pd.DataFrame(split.features[:10], columns=splits.feature_columns)
+        preview[LABEL_COLUMN] = [split.label_names[code] for code in split.label_codes[:10]]
+        print(preview.to_string(index=False, max_cols=12))
+        counts = pd.Series(split.label_codes).value_counts()
         if len(counts) != 34:
             raise ValueError(f"{name} split should contain 34 source labels; found {len(counts)}.")
-        print(f"{rows:,} rows; {len(counts)} source labels")
-        for label, count in sorted(counts.items()):
+        print(f"{len(split.features):,} rows; {len(counts)} source labels")
+        for label, count in sorted((split.label_names[code], count) for code, count in counts.items()):
             print(f"  {label}: {count:,}")
 
 

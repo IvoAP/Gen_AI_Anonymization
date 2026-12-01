@@ -7,11 +7,11 @@ from sklearn.model_selection import StratifiedKFold
 
 from ..anon_methods import GaussianAnonymizer, PPMAnonymizer
 from ..data_loader.ciciot2023 import (
+    DatasetSplits,
     SCENARIOS,
     class_names_for,
     download_splits,
     encode_split_labels,
-    read_split,
 )
 from ..mia import AttackSamples, add_mia_arguments, evaluate_classifier, real_samples
 from .models import MODELS, SEED, build_model
@@ -89,7 +89,7 @@ def _run_fit(
 
 
 def train(
-    splits: dict[str, Path],
+    splits: DatasetSplits,
     results: Path,
     scenarios: list[int],
     models: list[str],
@@ -97,9 +97,8 @@ def train(
     mia_results: Path | None = None,
     mia_max_per_class: int = 500,
 ) -> None:
-    train_split, columns = read_split(splits["train"])
-    validation_split, _ = read_split(splits["validation"], columns)
-    test_split, _ = read_split(splits["test"], columns)
+    train_split, validation_split, test_split = splits.train, splits.validation, splits.test
+    columns = splits.feature_columns
     results.mkdir(parents=True, exist_ok=True)
 
     for scenario in scenarios:

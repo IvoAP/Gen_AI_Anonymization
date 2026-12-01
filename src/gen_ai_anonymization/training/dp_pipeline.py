@@ -1,4 +1,5 @@
 import argparse
+from dataclasses import replace
 from pathlib import Path
 from time import perf_counter
 
@@ -6,11 +7,11 @@ import numpy as np
 from sklearn.model_selection import StratifiedKFold
 
 from ..data_loader.ciciot2023 import (
+    DatasetSplits,
     SCENARIOS,
     class_names_for,
     download_splits,
     encode_split_labels,
-    read_split,
 )
 from ..model import (
     ModelConfig,
@@ -78,7 +79,7 @@ def _save_scenario_metrics(
 
 
 def train(
-    splits: dict[str, Path],
+    splits: DatasetSplits,
     results: Path,
     scenarios: list[int],
     models: list[str],
@@ -91,12 +92,10 @@ def train(
         training_config.synthetic_samples < 2 * scenario for scenario in scenarios
     ):
         raise ValueError("Synthetic MIA requires at least two synthetic samples per class.")
-    train_split, feature_columns = read_split(splits["train"])
-    validation_split, _ = read_split(splits["validation"], feature_columns)
-    test_split, _ = read_split(splits["test"], feature_columns)
-    encode_public_features(train_split.features)
-    encode_public_features(validation_split.features)
-    encode_public_features(test_split.features)
+    train_split, validation_split, test_split = (
+        replace(split, features=encode_public_features(split.features.copy()))
+        for split in (splits.train, splits.validation, splits.test)
+    )
     results.mkdir(parents=True, exist_ok=True)
 
     for scenario in scenarios:
